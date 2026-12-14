@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPG ORDEM</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101012;color:#eee;font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#310d14,#171719);padding:28px 20px;border-bottom:1px solid #6e202b}
+header h1{margin:0;letter-spacing:4px;font-size:30px}
+header p{color:#c4aeb2;margin-bottom:0}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:15px;background:#19191c;position:sticky;top:0}
+button{cursor:pointer;border:1px solid #59313a;border-radius:7px;padding:10px 14px;background:#292328;color:#eee}
+button:hover,.active{background:#922b39}
+main{max-width:1000px;margin:25px auto;padding:0 16px}
+.panel,.item{background:#1b1a1d;border:1px solid #393238;border-radius:10px;padding:17px;margin-bottom:14px}
+h2{color:#e6b5bd}
+input,textarea,select{width:100%;padding:11px;margin:7px 0 14px;background:#101012;border:1px solid #51434a;border-radius:6px;color:white}
+label{color:#cdbdc1;font-size:13px}
+.primary{background:#922b39}
+.item h3{margin:0 0 10px;color:#f0c4ca}
+.item p{white-space:pre-wrap;color:#d0c8ca}
+.actions{display:flex;gap:8px;margin-top:12px}
+small{color:#aaa}
+footer{text-align:center;color:#777;padding:30px}
+</style>
+</head>
+<body>
+<header>
+ <h1>RPG ORDEM</h1>
+ <p>Arquivo de investigações paranormais • Ordem Paranormal</p>
+</header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<footer>O conhecimento é uma arma contra o Outro Lado.</footer>
+<script>
+const sections={
+ campanhas:{title:"Campanhas",fields:[["nome","Nome da campanha"],["local","Local / cenário"],["resumo","Resumo da história","area"]]},
+ npcs:{title:"NPCs",fields:[["nome","Nome do personagem"],["papel","Função / ocupação"],["aparencia","Aparência"],["segredo","Segredo / informações","area"]]},
+ pistas:{title:"Pistas",fields:[["nome","Nome da pista"],["local","Onde foi encontrada"],["descricao","Descrição / significado","area"]]},
+ sessoes:{title:"Sessões",fields:[["nome","Título da sessão"],["data","Data","date"],["resumo","Resumo dos acontecimentos","area"]]},
+ ameacas:{title:"Bestiário",fields:[["nome","Nome da criatura"],["elemento","Elemento"],["perigo","Nível de ameaça"],["descricao","Descrição / habilidades","area"]]}
+};
+let current="campanhas",records={};
+try{records=JSON.parse(localStorage.getItem("rpgOrdemDados"))||{}}catch(e){records={}}
+Object.keys(sections).forEach(k=>{if(!Array.isArray(records[k]))records[k]=[]});
+let editing=null;
+function save(){localStorage.setItem("rpgOrdemDados",JSON.stringify(records))}
+function safe(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+ const nav=document.getElementById("nav");
+ nav.innerHTML=Object.keys(sections).map(k=>`<button class="${current===k?"active":""}" data-section="${k}">${sections[k].title}</button>`).join("");
+ nav.querySelectorAll("button").forEach(b=>b.onclick=()=>{current=b.dataset.section;editing=null;render()});
+ const config=sections[current],list=records[current];
+ let html=`<div class="panel"><h2>${config.title}</h2><p>Organize os registros da sua investigação.</p><button class="primary" id="add">+ Novo registro</button></div>`;
+ if(editing!==null){
+  const old=list.find(x=>x.id===editing)||{};
+  html+=`<form class="panel" id="form"><h2>${editing===null?"Novo registro":"Editar registro"}</h2>`;
+  config.fields.forEach(([key,label,type])=>{
+   html+=`<label>${label}</label>${type==="area"?`<textarea name="${key}" rows="4">${safe(old[key])}</textarea>`:`<input name="${key}" type="${type==="date"?"date":"text"}" value="${safe(old[key])}" placeholder="${label}">`}`;
+  });
+  html+=`<button class="primary" type="submit">Salvar registro</button> <button type="button" id="cancel">Cancelar</button></form>`;
+ }
+ if(!list.length)html+=`<div class="panel"><small>Nenhum registro cadastrado ainda. Clique em Novo registro para começar.</small></div>`;
+ list.forEach(item=>{
+  html+=`<div class="item"><h3>${safe(item.nome)}</h3>`;
+  config.fields.slice(1).forEach(([key,label])=>{
+   if(item[key])html+=`<p><b>${label}:</b><br>${safe(item[key])}</p>`;
+  });
+  html+=`<div class="actions"><button data-edit="${item.id}">Editar</button><button data-delete="${item.id}">Excluir</button></div></div>`;
+ });
+ document.getElementById("app").innerHTML=html;
+ document.getElementById("add").onclick=()=>{editing=0;render()};
+ const form=document.getElementById("form");
+ if(form){
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const obj={};new FormData(form).forEach((v,k)=>obj[k]=v.trim());
+   if(!obj.nome){alert("Preencha o nome do registro.");return}
+   if(editing){Object.assign(list.find(x=>x.id===editing),obj)}
+   else list.unshift({id:Date.now(),...obj});
+   editing=null;save();render();
+  };
+  document.getElementById("cancel").onclick=()=>{editing=null;render()};
+ }
+ document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{editing=Number(b.dataset.edit);render()});
+ document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{
+  if(confirm("Deseja excluir este registro?")){
+   records[current]=records[current].filter(x=>x.id!==Number(b.dataset.delete));save();render();
+  }
+ });
+}
+render();
+</script>
+</body>
+</html>
